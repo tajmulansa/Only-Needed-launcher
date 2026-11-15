@@ -50,7 +50,8 @@ adb shell input keyevent 4; adb shell input keyevent 4; sleep 2
 # An app that is not on Home asks how long.
 tap_text "Find an app"; sleep 2
 adb shell input text Chrome; sleep 1
-adb shell input tap 200 700; shot 05_time 3
+tap_text "Choose how long"; shot 05_time 3
+tap_text "More time"; tap_text "More time"; shot 05b_time_20 2
 adb shell input keyevent 4; sleep 2
 # Settings.
 adb shell input keyevent 3; sleep 2
@@ -59,4 +60,11 @@ adb shell input swipe 540 1800 540 600 300
 shot 07_settings_scrolled 2
 adb shell input keyevent 3; sleep 10
 shot 08_home_settled 2
+# The same Home on a plain background (wallpaper off).
+adb shell am force-stop $P
+sed -i 's#</map>#<boolean name="wallpaper" value="false" /></map>#' /tmp/launcher.xml
+adb push /tmp/launcher.xml /data/local/tmp/launcher.xml
+adb shell "run-as $P sh -c 'cp /data/local/tmp/launcher.xml shared_prefs/launcher.xml'"
+adb shell am start -n $P/$M
+shot 09_home_plain 8
 adb logcat -d -s AndroidRuntime:E > shots/crash.txt

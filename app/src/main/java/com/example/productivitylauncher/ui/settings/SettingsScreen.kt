@@ -1,5 +1,6 @@
 package com.example.productivitylauncher.ui.settings
 
+import com.example.productivitylauncher.data.openWallpaperPicker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -67,7 +68,18 @@ fun SettingsScreen(state: LauncherState, nav: Nav) {
         ) {
             SettingsGroup("Appearance") {
                 Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AppText("Theme", size = 16.sp, weight = FontWeight.Medium)
+                    AppText("Background", size = 16.sp, weight = FontWeight.Medium)
+                    Segmented(listOf("Wallpaper", "Plain"), if (state.wallpaperOn) 0 else 1, { state.updateWallpaper(it == 0) })
+                }
+                if (state.wallpaperOn) {
+                    Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppText("Wallpaper dim", size = 16.sp, weight = FontWeight.Medium)
+                        Segmented(listOf("Clear", "Soft", "Strong"), state.dim, { state.updateDim(it) })
+                    }
+                    SettingRow("Change wallpaper", subtitle = "Opens your phone's wallpaper picker", onClick = { openWallpaperPicker(context) }) { ValueChevron("") }
+                }
+                Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    AppText(if (state.wallpaperOn) "Theme \u00B7 Auto follows your wallpaper" else "Theme", size = 16.sp, weight = FontWeight.Medium)
                     Segmented(ThemeMode.entries.map { it.label }, state.themeMode.ordinal, { state.setTheme(ThemeMode.entries[it]) })
                 }
                 Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -116,7 +128,7 @@ fun SettingsScreen(state: LauncherState, nav: Nav) {
             SettingsGroup("Data and privacy") {
                 SettingRow("Privacy policy", subtitle = "What is stored and what each permission does", onClick = { showPolicy = true }) { ValueChevron("") }
                 SettingRow("Stays on this phone", subtitle = "This app has no internet permission. Nothing is sent anywhere.") {}
-                SettingRow("Delete all my data", titleColor = AppColors.gate, subtitle = "Resets your settings and Home apps", onClick = { confirmReset = true }) {}
+                SettingRow("Delete all my data", titleColor = AppColors.gate, subtitle = "Resets your settings and Home apps. Your wallpaper stays", onClick = { confirmReset = true }) {}
             }
 
             SettingsGroup("About") {

@@ -11,6 +11,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +78,22 @@ val DarkPalette = Palette(
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
+
+/** A soft shadow under text that sits straight on the wallpaper. Null everywhere else. */
+val LocalTextShadow = compositionLocalOf<Shadow?> { null }
+
+/** The shadow used for light text on a wallpaper. Dark text needs none. */
+val WallpaperTextShadow = Shadow(color = Color(0x52000000), offset = Offset(0f, 1f), blurRadius = 14f)
+
+/**
+ * The same palette for text that sits straight on the wallpaper: the grey tones become see-through versions of
+ * the text colour, because a fixed grey can vanish on a photo.
+ */
+fun Palette.onWallpaper(): Palette = Palette(
+    phone = phone, card = text.copy(alpha = 0.12f), text = text, muted = text.copy(alpha = 0.78f),
+    focus = focus, onFocus = onFocus, gate = gate, gateSoft = gateSoft, onGate = onGate,
+    line = text.copy(alpha = 0.32f), dot = text.copy(alpha = 0.45f), primary = primary, onPrimary = onPrimary, dark = dark,
+)
 
 /** Short accessors, e.g. AppColors.text. */
 object AppColors {

@@ -20,6 +20,9 @@ import com.example.productivitylauncher.service.UrgeButtonService
 import com.example.productivitylauncher.ui.LauncherApp
 import com.example.productivitylauncher.ui.theme.LauncherTheme
 import com.example.productivitylauncher.ui.theme.resolvePalette
+import com.example.productivitylauncher.ui.theme.DarkPalette
+import com.example.productivitylauncher.ui.theme.LightPalette
+import com.example.productivitylauncher.ui.theme.ThemeMode
 
 /**
  * The single activity of the app. It is registered as a HOME activity in the manifest,
@@ -39,7 +42,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         state = LauncherState(this)
         setContent {
-            val palette = resolvePalette(state.themeMode)
+            // With the wallpaper on and the theme on Auto, the wallpaper decides: light text on a dark picture, dark on a light one.
+            val wallDark = state.wallpaperDarkText
+            val palette = if (state.wallpaperOn && state.themeMode == ThemeMode.Auto && wallDark != null) {
+                if (wallDark) LightPalette else DarkPalette
+            } else resolvePalette(state.themeMode)
             val dark = palette.dark
             // Keep the system bar icons readable on both themes, including a manual theme choice.
             DisposableEffect(dark) {

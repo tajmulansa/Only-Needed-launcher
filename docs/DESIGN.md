@@ -1,49 +1,56 @@
-# Design
+# Design: Words
 
-> **The visual direction is the Still prototype**: [design/still-prototype.html](design/still-prototype.html). Open it in a browser at about 390 px wide and tap through. It is the source of truth: when the app and the prototype disagree, the prototype wins. The app is named "Only Needed" and has an icon; the application ID is still an open decision.
+Only Needed is for people who use their phone on purpose. The design says the same thing: nothing on Home asks for attention. There are no app icons, no badges, no cards. There is your wallpaper, the time, and six names.
 
 ## Principles
 
-1. **Minimal.** Text first, few elements, lots of space. Flat: no filled cards, hairlines instead of boxes.
-2. **One list, next action first.** Home shows the next task; everything else is a swipe away.
-3. **Friction is asymmetric.** Distracting apps are hard to open, everyday apps are one tap.
-4. **Gentle.** Encourage, never shame. The user can always leave the gate with one tap.
-5. **Honest and private.** Local data only, plain-language permission explanations.
-6. **Students.** Language and features fit study, planning and sleep.
+1. **Words, not icons.** An icon is a colourful invitation. A name is a decision. Apps are shown only as type.
+2. **The wallpaper is the picture.** The launcher adds no decoration of its own. Type sits straight on the wallpaper and changes between light and dark to stay readable.
+3. **Low on the screen.** Everything you touch is in the lower half, where the thumb is. The upper half stays empty.
+4. **Motion that welcomes, never delays.** Names rise into place when you come home. Nothing animates between a tap and the app opening.
+5. **Minimum features.** Six apps, find by full name, choose minutes, the red button. New features only when the owner asks.
+6. **Honest and private.** No internet permission. The wallpaper is never read as a picture or stored, only its main colours are asked from Android.
 
-## Visual language (Still)
+## Visual language
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `phone` (bg) | `#ECEDEA` | `#0B0C0B` | Screen background |
-| `card` (bg2) | `#E1E3DF` | `#161816` | Search pill, segmented track, soft fills |
-| `text` (fg) | `#111312` | `#EEF0EC` | Text, primary buttons, rings |
-| `muted` | `#7B7F79` | `#777B74` | Captions, secondary text |
-| `gate` (warn) | `#B5502C` | `#E27A52` | Gated apps and urge/lock screens only |
-| `line` | text at ~13% | text at ~13% | Hairlines, tracks |
+| `phone` | `#ECEDEA` | `#0B0C0B` | Plain background, and the veil laid over the wallpaper |
+| `text` | `#111312` | `#EEF0EC` | Type, lines that have locked in, primary buttons |
+| `muted` | `#7B7F79` | `#777B74` | Secondary text on solid screens. On the wallpaper: text at 78% |
+| `line` | text at ~13% | text at ~13% | Hairlines. On the wallpaper: text at 32% |
+| `gate` | `#B5502C` | `#E27A52` | The red button screens and warnings only |
 
-- **Fonts:** Bricolage Grotesque for large text (>= 19sp), Geist for body, Geist Mono for captions, times and numbers. All bundled (SIL OFL, see `OFL-*.txt`). Tabular figures for clocks and timers.
-- **Type scale:** page title 44sp Medium; step heading 34sp Medium; clock 112sp Light; ring/timer 56-60sp Light; list names 28sp (Home) and 24sp (pickers); search line 36sp; body 17sp; secondary 15sp; small 13sp; caption 11sp mono uppercase with 1sp tracking. The same role always has the same size.
-- **Layout:** 28dp gutters, 1dp hairlines, pills and circles (no rounded cards). Home keeps a fixed shape of six numbered slots (mono 12sp numbers, empty slots are a faint line).
-- **Themes:** Auto, Light, Dark. **Look** filters: Standard, Gray, Warm, Contrast (a colour filter over the whole app).
-- **Motion:** slow and soft (cubic-bezier .32,.72,0,1). Rolling clock digits, staggered entrances, hairlines that draw in, pager parallax. One switch (Animations) turns all of it into instant changes. There is no app-opening animation.
-- **Accessibility:** red/terracotta is never the only signal (gated apps also carry a "gated" label); touch targets at least 44dp; text keeps good contrast in both themes.
+- **Fonts:** Bricolage Grotesque for large type (names, clock, numbers), Geist for body, Geist Mono for captions. All bundled.
+- **Type scale:** Home names up to 40sp Medium; clock 72sp Light; search line 44sp Medium; minutes 132sp Light; headings 34sp Medium; page title 44sp; body 15 to 17sp; caption 11sp mono uppercase.
+- **Layout:** 28dp gutters, 1dp hairlines, circles for the few icon buttons. No filled cards, no shadows on surfaces.
+- **Wallpaper veil:** a layer of `phone` over the wallpaper. Home: 0%, 20% or 50% (Clear, Soft, Strong) plus a gradient that reaches 40% at the bottom. Search: 90%. Minutes: 93%. Other screens: solid.
+- **Themes:** Auto, Light, Dark. With the wallpaper on, Auto follows the wallpaper, not the phone's dark mode. **Look** filters (Standard, Gray, Warm, Contrast) tint the launcher's own drawing, not the wallpaper.
+
+## Motion
+
+All motion goes through `Motion` so the Animations switch can turn everything off.
+
+| Moment | What moves |
+| --- | --- |
+| First Home of a run | Clock digits roll up, names rise out of their lines one by one (slow), the hairline draws in |
+| Every return to Home | Names rise again, quickly (40 ms apart, under 0.7 s in all) |
+| Holding a name | It slides right, the others dim |
+| Opening search | Home fades and steps back, the veil thickens, the search line rises |
+| Name locks in | Grey letters turn to ink, a line draws under them, one haptic tick, the action row rises |
+| Minutes | The big number rolls, the chosen quick choice gets a drawn line, a tick per change |
+| Always | The prompt caret and the clock colon blink |
 
 ## Screens
 
 | Screen | Purpose |
 | --- | --- |
-| Home (page 1) | Clock, greeting with name, Up next, six Home apps, bottom bar |
-| Study (page 2) | Focus ring, week dots, screen-time bars, Tasks, Habit stack, other apps' widgets |
-| Find an app | Full-screen search over Home: one big line of type, exact full name only, no app list |
-| Quick actions | Top sheet: toggles, noise player, Theme, Look |
-| Gate | Breathe, type "I choose to open <app>", choose minutes |
-| Locked, Time's up | Daily limit or focus lock; session finished |
-| Break (red button) | 5 minute full-screen lock with Call and Message |
-| Focus, Evening shutdown, Weekly review | Session timer; close the day; seven-day review |
-| Settings | Appearance, gate, focus and rhythm (incl. wake and bedtime), apps, red button, permissions, data |
-| Setup | 7 steps: welcome, apps to pause, Home apps, name, wake and bedtime, theme and look, privacy |
-| Add widget | Habit stack and widgets from other apps |
+| Home | Caption, clock, six names, prompt line with Phone and Messages |
+| Find an app | One line of type; exact full name only; then Open or Choose how long |
+| How long | One big number, plus and minus, four quick choices, one button |
+| Time's up | Session finished: back to Home, or a bit more |
+| Break (red button) | 5 minute landscape flip clock, only Phone and Messages |
+| Settings | Background, dim, theme, look, animations, Home apps, red button, permissions, data |
+| Setup | Welcome, Home apps, permissions, background and theme |
 
-Known limits: the gate only guards gated apps opened from this launcher (Android does not let a launcher block an app opened from a notification or Recents without an accessibility service). The floating timer needs "Display over other apps", screen time needs "Usage access", Silent needs Do Not Disturb access. Each is optional.
-
+`design/still-prototype.html` is the older prototype this app grew from. It is kept for history; this file wins where they differ.

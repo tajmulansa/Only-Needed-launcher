@@ -108,7 +108,9 @@ fun OnboardingScreen(state: LauncherState, nav: Nav) {
                 2 -> PermissionsStep(state, Modifier.fillMaxSize())
                 else -> Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center) {
                     Title("Make it yours.")
-                    Body("Pick a theme and a look. You can change both any time in Settings.", Modifier.padding(top = 8.dp, bottom = 24.dp))
+                    Body("Home sits on your own wallpaper, or on a plain colour. On Auto, the text follows your wallpaper. You can change all of this any time in Settings.", Modifier.padding(top = 8.dp, bottom = 24.dp))
+                    Segmented(listOf("Wallpaper", "Plain"), if (state.wallpaperOn) 0 else 1, { state.updateWallpaper(it == 0) })
+                    Spacer(Modifier.height(12.dp))
                     Segmented(ThemeMode.entries.map { it.label }, state.themeMode.ordinal, { state.setTheme(ThemeMode.entries[it]) })
                     Spacer(Modifier.height(12.dp))
                     Segmented(Look.entries.map { it.label }, state.look.ordinal, { state.updateLook(Look.entries[it]) })

@@ -15,6 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import com.example.productivitylauncher.ui.theme.LocalPalette
+import com.example.productivitylauncher.ui.theme.LocalTextShadow
+import com.example.productivitylauncher.ui.theme.WallpaperTextShadow
+import com.example.productivitylauncher.ui.theme.onWallpaper
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +106,7 @@ fun LauncherApp(state: LauncherState, homeSignal: Int) {
         state.syncSession()
         withContext(Dispatchers.IO) {
             state.refreshApps(context.packageManager)
+            state.refreshWallpaper()
             state.refreshUsage()
         }
         if (route != Route.Onboarding && state.consumeTimesUp()) {
@@ -137,6 +145,22 @@ fun LauncherApp(state: LauncherState, homeSignal: Int) {
     }
 
     val filter = lookFilter(state.look)
+    // The wallpaper shows through the window. A veil of the theme colour lies over it: thin on Home, nearly solid
+    // while searching or choosing minutes, solid everywhere else.
+    val wall = state.wallpaperOn
+    val onHome = wall && !urgeActive && route == Route.Main && !searchOpen
+    val veilTarget = when {
+        !wall || urgeActive -> 1f
+        onHome -> when (state.dim) { 0 -> 0f; 1 -> 0.2f; else -> 0.5f }
+        route == Route.Main -> 0.9f
+        route is Route.Time || route is Route.TimesUp -> 0.93f
+        else -> 1f
+    }
+    val veil by animateFloatAsState(veilTarget, Motion.morph(360), label = "veil")
+    val glow by animateFloatAsState(if (onHome) 1f else 0f, Motion.morph(360), label = "glow")
+    val phone = AppColors.phone
+    val basePalette = LocalPalette.current
+    val homePalette = remember(basePalette, wall) { if (wall) basePalette.onWallpaper() else basePalette }
     Box(
         Modifier
             .fillMaxSize()
@@ -146,7 +170,11 @@ fun LauncherApp(state: LauncherState, homeSignal: Int) {
                     compositingStrategy = CompositingStrategy.Offscreen
                 }
             }
-            .background(AppColors.phone)
+            .drawBehind {
+                drawRect(phone, alpha = veil)
+                // On Home the lower part, where the names sit, gets a little more of the theme colour.
+                if (glow > 0.01f) drawRect(Brush.verticalGradient(0.3f to phone.copy(alpha = 0f), 1f to phone.copy(alpha = 0.4f * glow)))
+            }
             .systemBarsPadding(),
     ) {
         AnimatedContent(
@@ -164,14 +192,19 @@ fun LauncherApp(state: LauncherState, homeSignal: Int) {
                 Route.Main -> Box(Modifier.fillMaxSize()) {
                     // Home steps back a little while search is open, then settles forward again.
                     val front by animateFloatAsState(if (searchOpen) 0f else 1f, Motion.morph(360), label = "homeFront")
-                    Box(Modifier.fillMaxSize().graphicsLayer { alpha = front; scaleX = 0.96f + 0.04f * front; scaleY = 0.96f + 0.04f * front }) {
-                        HomeScreen(state, nav, onOpenApp = { openApp(it) }, onOpenSearch = { searchOpen = true })
-                        BottomBar(
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            onSearch = { searchOpen = true },
-                            onPhone = { openPhone(context) },
-                            onMessages = { openMessages(context) },
-                        )
+                    CompositionLocalProvider(
+                        LocalPalette provides homePalette,
+                        LocalTextShadow provides if (wall && basePalette.dark) WallpaperTextShadow else null,
+                    ) {
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = front; scaleX = 0.96f + 0.04f * front; scaleY = 0.96f + 0.04f * front }) {
+                            HomeScreen(state, nav, onOpenApp = { openApp(it) }, onOpenSearch = { searchOpen = true })
+                            BottomBar(
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                onSearch = { searchOpen = true },
+                                onPhone = { openPhone(context) },
+                                onMessages = { openMessages(context) },
+                            )
+                        }
                     }
                     AppSearch(state, searchOpen, { searchOpen = false }, onOpenApp = { openApp(it) })
                 }

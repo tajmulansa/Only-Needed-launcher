@@ -1,6 +1,12 @@
 package com.example.productivitylauncher.ui.gate
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.productivitylauncher.ui.components.Rolling
+import com.example.productivitylauncher.ui.theme.enterStagger
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -75,62 +81,48 @@ private fun Ghost(text: String, onClick: () -> Unit) {
 }
 
 /**
- * Shown when an app that is not on Home is opened (found by typing its full name). One question, how long,
- * then the app opens and a small floating timer counts it down.
+ * Shown when an app that is not on Home is opened (found by typing its full name). One question, how long: a very
+ * large number that rolls as it changes, plus and minus, four quick choices. Then the app opens and a small floating
+ * timer counts it down.
  */
 @Composable
 fun TimeScreen(state: LauncherState, app: AppEntry, nav: Nav) {
     val context = LocalContext.current
     val dark = LocalPalette.current.dark
+    val haptic = LocalHapticFeedback.current
     val presets = listOf(5, 10, 15, 30)
-    var selected by remember { mutableIntStateOf(10) }
-    var custom by remember { mutableStateOf(false) }
-    var customMin by remember { mutableIntStateOf(20) }
-    val minutes = if (custom) customMin else selected
+    var minutes by remember { mutableIntStateOf(10) }
+    val choose: (Int) -> Unit = { m ->
+        val v = m.coerceIn(1, 180)
+        if (v != minutes) { minutes = v; haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
 
-    Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = 24.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Caption(app.label)
             Box(
-                Modifier.size(40.dp).border(1.dp, AppColors.line, CircleShape).semantics { contentDescription = "Close" }.clickableRole({ nav.back() }),
+                Modifier.offset(x = 8.dp).size(40.dp).border(1.dp, AppColors.line, CircleShape).semantics { contentDescription = "Close" }.clickableRole({ nav.back() }),
                 contentAlignment = Alignment.Center,
             ) { AppIcon(Ic.Close, AppColors.text, size = 16.dp) }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 36.dp)) {
-            Caption(app.label)
-            AppText("How long do you\nneed?", Modifier.padding(top = 10.dp), size = 34.sp, weight = FontWeight.Medium)
-            AppText("A small timer runs while you are in the app.", Modifier.padding(top = 10.dp), size = 15.sp, color = AppColors.muted, display = false)
-
-            // Four big numbers; the chosen one lifts and a line slides under it.
-            val cols = presets.size
-            val idx = if (custom) -1 else presets.indexOf(selected).coerceAtLeast(0)
-            Box(Modifier.padding(top = 36.dp).fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth()) {
-                    presets.forEach { m ->
-                        val on = !custom && selected == m
-                        val lift by animateDpAsState((if (on) -4 else 0).dp, Motion.morph(500), label = "lift")
-                        val tint by animateColorAsState(if (on) AppColors.text else AppColors.muted, Motion.state(300), label = "tint")
-                        Column(
-                            Modifier.weight(1f).offset(y = lift).clickableRole({ custom = false; selected = m }).padding(top = 16.dp, bottom = 18.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            AppText("$m", size = 56.sp, weight = FontWeight.Light, color = tint, letterSpacing = (-3).sp)
-                            Caption("min", Modifier.padding(top = 8.dp), color = tint)
-                        }
+        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp)) {
+            AppText("How long?", Modifier.enterStagger(0), size = 34.sp, weight = FontWeight.Medium)
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp).enterStagger(1), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Rolling("$minutes") {
+                        AppText(it, size = 132.sp, weight = FontWeight.Light, letterSpacing = (-7).sp, lineHeight = 140.sp, maxLines = 1, tnum = true)
                     }
+                    Caption("minutes")
                 }
-                if (idx >= 0) {
-                    val frac by animateFloatAsState(idx.toFloat() / cols, Motion.morph(600), label = "under")
-                    Box(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth(1f / cols).height(2.dp)
-                            .offset(x = androidx.compose.ui.platform.LocalConfiguration.current.let { ((it.screenWidthDp - 56) * frac).dp })
-                            .background(AppColors.text),
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StepRound(Ic.Plus, "More time") { choose((minutes / 5) * 5 + 5) }
+                    StepRound(Ic.Minus, "Less time") { choose(if (minutes % 5 == 0) minutes - 5 else (minutes / 5) * 5) }
                 }
             }
-            Row(Modifier.padding(top = 18.dp).offset(x = (-10).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                TextLink(if (custom) "Custom" else "Custom time", { custom = true })
-                if (custom) Stepper("$customMin min", { customMin = (customMin - 5).coerceAtLeast(1) }, { customMin = (customMin + 5).coerceAtMost(180) }, valueWidth = 90.dp)
+            Row(Modifier.padding(top = 24.dp).enterStagger(2)) {
+                presets.forEach { m -> Preset(m, minutes == m) { choose(m) } }
             }
+            AppText("A small timer runs while you are in the app.", Modifier.padding(top = 16.dp).enterStagger(3), size = 15.sp, color = AppColors.muted, display = false)
             if (!canDrawOverlays(context)) TextLink("Allow the floating timer", { openOverlaySettings(context) }, Modifier.offset(x = (-10).dp))
         }
         Cta("Open ${app.label} for $minutes min", true) {
@@ -140,6 +132,27 @@ fun TimeScreen(state: LauncherState, app: AppEntry, nav: Nav) {
             launchApp(context, app)
         }
         Ghost("Not now") { nav.back() }
+    }
+}
+
+/** A round plus or minus button, big enough for a thumb. */
+@Composable
+private fun StepRound(ic: Ic, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(56.dp).border(1.dp, AppColors.line, CircleShape).semantics { contentDescription = description }.clickableRole(onClick),
+        contentAlignment = Alignment.Center,
+    ) { AppIcon(ic, AppColors.text, size = 22.dp) }
+}
+
+/** One quick choice of minutes. The chosen one turns to ink and a short line draws under it. */
+@Composable
+private fun Preset(m: Int, on: Boolean, onClick: () -> Unit) {
+    val tint by animateColorAsState(if (on) AppColors.text else AppColors.muted, Motion.state(160), label = "tint")
+    val line by animateFloatAsState(if (on) 1f else 0f, Motion.morph(240), label = "line")
+    val ink = AppColors.text
+    Column(Modifier.width(68.dp).clickableRole(onClick).padding(vertical = 8.dp)) {
+        AppText("$m", size = 30.sp, weight = FontWeight.Medium, color = tint, maxLines = 1, tnum = true)
+        Box(Modifier.padding(top = 6.dp).width(26.dp).height(2.dp).graphicsLayer { scaleX = line; transformOrigin = TransformOrigin(0f, 0.5f) }.background(ink))
     }
 }
 

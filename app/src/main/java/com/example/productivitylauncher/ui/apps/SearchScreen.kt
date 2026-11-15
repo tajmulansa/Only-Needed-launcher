@@ -1,6 +1,16 @@
 package com.example.productivitylauncher.ui.apps
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.productivitylauncher.ui.components.Rolling
+import com.example.productivitylauncher.ui.components.hairlineBelow
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -66,8 +76,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Find an app. There is no app list: you type the full name of an app and it appears. It opens over Home with the
- * keyboard already up, so finding an app is one swipe (or one tap on the search pill) and a name.
+ * Find an app. There is no app list: you type the full name of an app. While you type, the letters are grey. The
+ * moment they spell an app's exact name they turn to ink, a line draws under them and the phone gives one small tick:
+ * the name has locked in. Then one row opens it.
  */
 @Composable
 fun AppSearch(state: LauncherState, open: Boolean, onClose: () -> Unit, onOpenApp: (AppEntry) -> Unit) {
@@ -82,13 +93,20 @@ fun AppSearch(state: LauncherState, open: Boolean, onClose: () -> Unit, onOpenAp
         var query by remember { mutableStateOf("") }
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
+        val haptic = LocalHapticFeedback.current
         LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
         DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
+
+        val shown = exactNameMatches(state.apps, query)
+        val locked = shown.isNotEmpty()
+        LaunchedEffect(locked) { if (locked) haptic.performHapticFeedback(HapticFeedbackType.Confirm) }
+        val ink by animateColorAsState(if (locked) AppColors.text else AppColors.muted, Motion.state(140), label = "ink")
+        val line by animateFloatAsState(if (locked) 1f else 0f, Motion.morph(280), label = "line")
+        val go: (AppEntry) -> Unit = { app -> scope.launch { onClose(); delay(220); onOpenApp(app) } }
 
         Column(
             Modifier
                 .fillMaxSize()
-                .background(AppColors.phone)
                 // Swallow touches so nothing underneath reacts while searching.
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         ) {
@@ -104,46 +122,51 @@ fun AppSearch(state: LauncherState, open: Boolean, onClose: () -> Unit, onOpenAp
                 ) { AppIcon(Ic.Close, AppColors.text, size = 16.dp) }
             }
 
-            // One big line of type, like the clock. The cursor is the only decoration.
-            Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 28.dp)) {
+            // One big line of type, the same size as the names on Home.
+            Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 24.dp)) {
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = AppColors.text, fontSize = 36.sp, fontFamily = Display, fontWeight = FontWeight.Medium, letterSpacing = (-1.4).sp),
+                    textStyle = TextStyle(color = ink, fontSize = 44.sp, fontFamily = Display, fontWeight = FontWeight.Medium, letterSpacing = (-1.8).sp),
                     cursorBrush = SolidColor(AppColors.text),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { exactNameMatches(state.apps, query).firstOrNull()?.let { app -> scope.launch { onClose(); delay(220); onOpenApp(app) } } }),
+                    keyboardActions = KeyboardActions(onDone = { shown.firstOrNull()?.let(go) }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     decorationBox = { inner ->
-                        Box(Modifier.padding(bottom = 14.dp)) {
-                            if (query.isEmpty()) AppText("Type a full name", size = 36.sp, weight = FontWeight.Medium, color = AppColors.dot, letterSpacing = (-1.4).sp, maxLines = 1)
+                        Box(Modifier.padding(bottom = 12.dp)) {
+                            if (query.isEmpty()) AppText("Type a name", size = 44.sp, weight = FontWeight.Medium, color = AppColors.dot, letterSpacing = (-1.8).sp, maxLines = 1)
                             inner()
                         }
                     },
                 )
-                Hair(0)
+                Box {
+                    Hair(0)
+                    val full = AppColors.text
+                    Box(Modifier.fillMaxWidth().height(2.dp).graphicsLayer { scaleX = line; transformOrigin = TransformOrigin(0f, 0.5f) }.background(full))
+                }
             }
 
-            val shown = exactNameMatches(state.apps, query)
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 22.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 20.dp)) {
                 when {
                     query.isBlank() -> AppText(
                         "Type the full name of any app. Your six Home apps are already on Home.",
                         size = 15.sp, color = AppColors.muted, lineHeight = 22.sp, display = false,
                     )
-                    shown.isEmpty() -> AppText("No app has exactly that name.", size = 15.sp, color = AppColors.muted, display = false)
+                    !locked -> Caption("Keep going \u00B7 the full name, exactly")
                     else -> shown.forEachIndexed { i, app ->
                         key(app.packageName + "/" + app.activityName) {
                             val onHome = app.packageName in state.homeApps
                             Column(Modifier.fillMaxWidth().enterStagger(i).padding(bottom = 20.dp)) {
-                                Caption(if (onHome) "On Home · opens at once" else "Choose how long next")
-                                AppText(
-                                    app.label,
-                                    Modifier.fillMaxWidth().clickableRole({ scope.launch { onClose(); delay(220); onOpenApp(app) } }).padding(top = 8.dp, bottom = 4.dp),
-                                    size = 34.sp, weight = FontWeight.Medium, maxLines = 2, color = AppColors.text,
-                                )
-                                Row(Modifier.offset(x = (-10).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Caption(if (onHome) "On Home \u00B7 opens at once" else "Not on Home \u00B7 choose how long next")
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 76.dp).hairlineBelow().clickableRole({ go(app) }),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AppText(if (onHome) "Open" else "Choose how long", Modifier.weight(1f), size = 34.sp, weight = FontWeight.Medium, maxLines = 1)
+                                    AppIcon(Ic.Chevron, AppColors.text, size = 26.dp)
+                                }
+                                Row(Modifier.padding(top = 4.dp).offset(x = (-10).dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (onHome) {
                                         TextLink("Remove from Home", { state.updateHomeApps(state.homeApps - app.packageName) })
                                     } else {

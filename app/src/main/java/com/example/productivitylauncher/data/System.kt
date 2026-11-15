@@ -140,3 +140,10 @@ fun observeTorch(context: Context, onChange: (Boolean) -> Unit): () -> Unit {
     runCatching { cm.registerTorchCallback(cb, null) }
     return { runCatching { cm.unregisterTorchCallback(cb) } }
 }
+
+/** Opens the phone's own wallpaper picker. The launcher never stores a picture itself. */
+fun openWallpaperPicker(context: Context) {
+    runCatching {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

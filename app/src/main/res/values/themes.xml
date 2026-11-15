@@ -1,7 +1,7 @@
 <resources>
-    <!-- Window theme only (shown before Compose draws). All real UI is in Compose. -->
+    <!-- Window theme only. The phone's wallpaper shows through; Compose draws a veil of the theme colour over it. -->
     <style name="Theme.Launcher" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/window_bg</item>
-        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
     </style>
 </resources>

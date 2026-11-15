@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.productivitylauncher.ui.theme.AppColors
 import com.example.productivitylauncher.ui.theme.Display
+import com.example.productivitylauncher.ui.theme.LocalTextShadow
 import com.example.productivitylauncher.ui.theme.Mono
 import com.example.productivitylauncher.ui.theme.Sans
 import com.example.productivitylauncher.ui.theme.enterStagger
@@ -118,7 +119,7 @@ fun AppText(
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         textDecoration = if (strike) androidx.compose.ui.text.style.TextDecoration.LineThrough else null,
-        style = if (tnum) androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum") else androidx.compose.ui.text.TextStyle.Default,
+        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = if (tnum) "tnum" else null, shadow = LocalTextShadow.current),
     )
 }
 

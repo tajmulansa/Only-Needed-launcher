@@ -91,6 +91,26 @@ class LauncherState(context: Context) {
 
     fun updateAnimations(on: Boolean) { animations = on; Motion.enabled = on; save { putBoolean("animations", on) } }
 
+    // ------------------------------------------------------------ wallpaper
+
+    /** Show the phone's wallpaper behind Home. Off gives the plain theme colour. */
+    var wallpaperOn by mutableStateOf(bool("wallpaper", true))
+        private set
+
+    fun updateWallpaper(on: Boolean) { wallpaperOn = on; save { putBoolean("wallpaper", on) } }
+
+    /** How much of the theme colour is laid over the wallpaper on Home: 0 clear, 1 soft, 2 strong. */
+    var dim by mutableIntStateOf(prefs.getInt("dim", 1).coerceIn(0, 2))
+        private set
+
+    fun updateDim(level: Int) { dim = level.coerceIn(0, 2); save { putInt("dim", dim) } }
+
+    /** True when dark text suits the wallpaper, false for light text, null when unknown. Read again on every return. */
+    var wallpaperDarkText by mutableStateOf(wallpaperSupportsDarkText(appContext))
+        private set
+
+    fun refreshWallpaper() { wallpaperDarkText = wallpaperSupportsDarkText(appContext) }
+
     // ------------------------------------------------------------ red button (urge lock)
 
     /** Epoch millis when the red button's timer ends, or 0. Saved, so closing the app does not end it. */
@@ -184,6 +204,7 @@ class LauncherState(context: Context) {
         urgeEnd = 0L; urgeButtonOn = true
         homeApps = emptyList()
         sessionPkg = ""; sessionEnd = 0L; sessionNotified = true
+        wallpaperOn = true; dim = 1
         themeMode = ThemeMode.Auto; look = Look.Standard; animations = true; Motion.enabled = true; onboarded = false
     }
 }

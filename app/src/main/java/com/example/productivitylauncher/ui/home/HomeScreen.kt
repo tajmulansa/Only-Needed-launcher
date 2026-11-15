@@ -2,6 +2,15 @@ package com.example.productivitylauncher.ui.home
 
 import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.example.productivitylauncher.ui.components.IconButtonLarge
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
@@ -92,7 +101,10 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-/** Home: a rolling clock, six numbered app slots and a search pill. Swipe up to search, swipe down for Settings. */
+/**
+ * Home is one stack of type that sits low on the screen, where the thumb is: a quiet caption, the clock, then the
+ * six app names. Everything above it is left to the wallpaper. Swipe up to find an app, swipe down for Settings.
+ */
 @Composable
 fun HomeScreen(
     state: LauncherState,
@@ -100,7 +112,6 @@ fun HomeScreen(
     onOpenApp: (AppEntry) -> Unit,
     onOpenSearch: () -> Unit,
 ) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
     val now by produceState(initialValue = Date()) {
         while (true) {
@@ -108,93 +119,124 @@ fun HomeScreen(
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
     }
-    val dateLine = SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now)
+    val dateLine = SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(now)
     val cal = Calendar.getInstance().apply { time = now }
     val hour24 = cal.get(Calendar.HOUR_OF_DAY)
     val use24 = DateFormat.is24HourFormat(context)
     val shownHour = if (use24) hour24 else (hour24 % 12).let { if (it == 0) 12 else it }
     val minute = cal.get(Calendar.MINUTE)
 
-    Column(Modifier.fillMaxSize().verticalSwipes(onUp = onOpenSearch, onDown = { nav.go(Route.Settings) })) {
-        // Top row: the date and Settings. Swipe up anywhere to search, swipe down from the top for Settings.
-        Column {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 28.dp, end = 20.dp, top = 12.dp).enterStagger(0, once = true),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                AppText(dateLine.uppercase(), Modifier.padding(vertical = 10.dp), size = 13.sp, weight = FontWeight.Medium, color = AppColors.muted, letterSpacing = 1.2.sp, mono = true)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .border(1.dp, AppColors.line, CircleShape)
-                            .semantics { contentDescription = "Settings" }
-                            .clickableRole({ nav.go(Route.Settings) }),
-                        contentAlignment = Alignment.Center,
-                    ) { AppIcon(Ic.Gear, AppColors.text, size = 18.dp) }
-                }
-            }
+    val picked = state.homeApps.mapNotNull { state.appByPackage(it) }
+    // While one name is held, the others step back.
+    var held by remember { mutableIntStateOf(-1) }
 
-            // The clock.
-            Column(Modifier.padding(start = 28.dp, end = 28.dp, top = 14.dp).enterStagger(1, once = true)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val hs = shownHour.toString().padStart(2, '0')
-                    Odometer(hs[0].digitToInt(), 0, 112.sp)
-                    Odometer(hs[1].digitToInt(), 90, 112.sp)
-                    Colon(112.sp)
-                    Odometer(minute / 10, 180, 112.sp)
-                    Odometer(minute % 10, 270, 112.sp)
-                }
-            }
+    BoxWithConstraints(Modifier.fillMaxSize().verticalSwipes(onUp = onOpenSearch, onDown = { nav.go(Route.Settings) })) {
+        // The names are as large as the screen allows, so six always fit, even on a short phone.
+        val rows = picked.size + if (picked.size < 6) 1 else 0
+        val rowHeight = ((maxHeight - 290.dp) / rows.coerceAtLeast(1)).coerceIn(36.dp, 56.dp)
+        val font = (rowHeight.value * 0.72f).sp
+
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 20.dp).enterStagger(0, once = true)) {
+            IconButtonLarge(Ic.Gear, "Settings", { nav.go(Route.Settings) })
         }
 
-        Hair(0, Modifier.padding(horizontal = 28.dp, vertical = 18.dp))
-
-        // A quiet label for the list, with today's screen time on the right when Usage access is allowed.
-        val screen = state.screenTimeMs
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 28.dp).enterStagger(2, once = true),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Caption("Your six")
-            if (screen != null) Caption("Today \u00B7 ${formatMillis(screen)}")
-        }
-
-        Column(Modifier.weight(1f).fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 6.dp, bottom = 112.dp)) {
-            // Always six slots, so Home keeps its shape. Rows that would not fully fit are left out instead of cut in half.
-            FitColumn(Modifier.fillMaxWidth().weight(1f)) {
-                val picked = state.homeApps.mapNotNull { state.appByPackage(it) }
-                for (i in 0 until 6) {
-                    val app = picked.getOrNull(i)
-                    Box(Modifier.enterStagger(3 + i, once = true)) {
-                        SlotRow(
-                            number = i + 1, app = app, showAdd = i == picked.size,
-                            onClick = { if (app != null) onOpenApp(app) else nav.go(Route.HomePicker) },
-                        )
-                    }
-                }
-                LaunchedEffect(Unit) { delay(900); Intro.played = true }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 96.dp)) {
+            // One quiet line: the date, and today's screen time when Usage access is allowed.
+            val screen = state.screenTimeMs
+            Caption(
+                if (screen != null) "$dateLine \u00B7 ${formatMillis(screen)} today" else dateLine,
+                Modifier.enterStagger(0, once = true),
+            )
+            Row(Modifier.padding(top = 4.dp, bottom = 10.dp).enterStagger(1, once = true), verticalAlignment = Alignment.CenterVertically) {
+                val hs = shownHour.toString().padStart(2, '0')
+                Odometer(hs[0].digitToInt(), 0, 72.sp)
+                Odometer(hs[1].digitToInt(), 90, 72.sp)
+                Colon(72.sp)
+                Odometer(minute / 10, 180, 72.sp)
+                Odometer(minute % 10, 270, 72.sp)
             }
+            picked.forEachIndexed { i, app ->
+                key(app.packageName) {
+                    NameRow(
+                        index = i, text = app.label, font = font, height = rowHeight, tick = state.resumeTick,
+                        dimmed = held != -1 && held != i, add = false,
+                        onHeld = { down -> if (down) held = i else if (held == i) held = -1 },
+                        onClick = { onOpenApp(app) },
+                    )
+                }
+            }
+            if (picked.size < 6) {
+                val i = picked.size
+                NameRow(
+                    index = i, text = "Add an app", font = font, height = rowHeight, tick = state.resumeTick,
+                    dimmed = held != -1 && held != i, add = true,
+                    onHeld = { down -> if (down) held = i else if (held == i) held = -1 },
+                    onClick = { nav.go(Route.HomePicker) },
+                )
+            }
+            LaunchedEffect(Unit) { delay(1400); Intro.played = true }
         }
     }
 }
 
-/** Stacks children top to bottom and places only those that fit completely in the height given. */
+/**
+ * One app name. Each time the launcher comes back to the front the names rise into place one after another, out of
+ * their own line (slowly the first time, quickly after that). A held name slides a little to the right.
+ */
 @Composable
-private fun FitColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
-        val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
-        val limit = constraints.maxHeight
-        var y = 0
-        val placed = ArrayList<Pair<androidx.compose.ui.layout.Placeable, Int>>()
-        for (m in measurables) {
-            val p = m.measure(loose)
-            if (y + p.height > limit) break
-            placed += p to y
-            y += p.height
+private fun NameRow(
+    index: Int,
+    text: String,
+    font: TextUnit,
+    height: Dp,
+    tick: Int,
+    dimmed: Boolean,
+    add: Boolean,
+    onHeld: (Boolean) -> Unit,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    LaunchedEffect(pressed) { onHeld(pressed) }
+
+    val animate = Motion.enabled
+    val rise = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(tick, animate) {
+        if (!animate) { rise.snapTo(1f); return@LaunchedEffect }
+        val firstTime = !Intro.played
+        rise.snapTo(0f)
+        delay(if (firstTime) 420L + 85L * index else 40L * index)
+        rise.animateTo(1f, tween(if (firstTime) 950 else 480, easing = Motion.SoftOut))
+    }
+    val shift by animateFloatAsState(if (pressed) 10f else 0f, Motion.press(), label = "shift")
+    val fade by animateFloatAsState(if (dimmed) 0.3f else 1f, Motion.state(120), label = "fade")
+    // Long names get a little smaller instead of being cut off.
+    val fit = if (text.length > 17) 0.7f else if (text.length > 13) 0.84f else 1f
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clipToBounds()
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            Modifier.graphicsLayer {
+                translationY = (1f - rise.value) * height.toPx()
+                translationX = shift.dp.toPx()
+                alpha = fade
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (add) {
+                AppIcon(Ic.Plus, AppColors.muted, size = 20.dp)
+                AppText(text, size = font * 0.58f, color = AppColors.muted, maxLines = 1)
+            } else {
+                AppText(text, size = font * fit, weight = FontWeight.Medium, color = AppColors.text, maxLines = 1)
+            }
         }
-        layout(constraints.maxWidth, if (constraints.hasBoundedHeight) limit else y) { placed.forEach { (p, py) -> p.place(0, py) } }
     }
 }
 
@@ -285,37 +327,6 @@ fun Hair(index: Int, modifier: Modifier = Modifier) {
     )
 }
 
-/** One of the six slots: a small number, then the app name. Empty slots stay quiet, the next free one says "Add an app". */
-@Composable
-private fun SlotRow(number: Int, app: AppEntry?, showAdd: Boolean, onClick: () -> Unit) {
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val shift by animateFloatAsState(if (pressed) 8f else 0f, Motion.press(), label = "shift")
-    val numColor by animateColorAsState(if (pressed) AppColors.text else if (app != null) AppColors.muted else AppColors.dot, Motion.state(200), label = "num")
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .graphicsLayer { translationX = shift.dp.toPx(); scaleX = if (pressed) 0.985f else 1f; scaleY = if (pressed) 0.985f else 1f }
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppText(number.toString().padStart(2, '0'), Modifier.width(36.dp), size = 12.sp, weight = FontWeight.Medium, color = numColor, letterSpacing = 1.sp, mono = true)
-        when {
-            app != null -> AppText(
-                app.label, Modifier.weight(1f), size = 28.sp, weight = FontWeight.Medium, letterSpacing = (-1.1).sp, lineHeight = 32.sp,
-                color = AppColors.text, maxLines = 1,
-            )
-            showAdd -> Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppIcon(Ic.Plus, AppColors.muted, size = 18.dp)
-                AppText("Add an app", size = 20.sp, weight = FontWeight.Medium, color = AppColors.muted, maxLines = 1)
-            }
-            else -> Box(Modifier.weight(1f).height(1.dp).background(AppColors.line))
-        }
-    }
-}
-
 /**
  * One vertical swipe detector that never steals touches from children or the pager: up opens All apps, down from the
  * upper half opens Quick actions. It fires the moment a mostly vertical drag is long enough, or on release after a
@@ -355,47 +366,51 @@ fun Modifier.verticalSwipes(onUp: () -> Unit, onDown: () -> Unit): Modifier = po
     }
 }
 
-/** The bar at the bottom: a search pill that fills the width, and two round buttons, Phone and Messages. */
+/**
+ * The line at the bottom of Home, written like a prompt: tap it and type an app's name. Phone and Messages are two
+ * plain words beside it.
+ */
 @Composable
 fun BottomBar(onSearch: () -> Unit, onPhone: () -> Unit, onMessages: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.38f to AppColors.phone, 1f to AppColors.phone))
-            .padding(start = 22.dp, end = 22.dp, bottom = 22.dp, top = 34.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 14.dp)) {
+        Hair(1)
+        Row(Modifier.fillMaxWidth().height(64.dp).enterStagger(8, once = true), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier
                     .weight(1f)
-                    .height(48.dp)
+                    .fillMaxHeight()
                     .semantics { contentDescription = "Find an app" }
-                    .background(AppColors.card, RadiusPill)
-                    .border(1.dp, AppColors.line, RadiusPill)
-                    .clickableRole(onSearch)
-                    .padding(horizontal = 18.dp),
+                    .clickableRole(onSearch),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AppIcon(Ic.Search, AppColors.muted, size = 18.dp)
-                AppText("Type an app's name", size = 15.sp, color = AppColors.muted, display = false, maxLines = 1)
+                AppText("Type an app's name", size = 16.sp, weight = FontWeight.Medium, color = AppColors.text, display = false, maxLines = 1)
+                Caret()
             }
-            DockButton(Ic.Phone, "Phone", onPhone)
-            DockButton(Ic.Message, "Messages", onMessages)
+            BarWord("Phone", onPhone)
+            BarWord("Messages", onMessages)
         }
     }
 }
 
+/** The blinking text cursor after the prompt. It stands still when animations are off. */
 @Composable
-private fun DockButton(ic: Ic, description: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(48.dp)
-            .border(1.dp, AppColors.line, CircleShape)
-            .semantics { contentDescription = description }
-            .clickableRole(onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        AppIcon(ic, AppColors.text, size = 20.dp)
+private fun Caret() {
+    val alpha = if (Motion.enabled) {
+        val t = rememberInfiniteTransition(label = "caret")
+        val a by t.animateFloat(
+            1f, 0f,
+            infiniteRepeatable(keyframes { durationMillis = 1100; 1f at 0; 1f at 540; 0f at 560; 0f at 1090 }, RepeatMode.Restart),
+            label = "caretAlpha",
+        )
+        a
+    } else 1f
+    val color = AppColors.text
+    Box(Modifier.padding(start = 5.dp).width(2.dp).height(19.dp).graphicsLayer { this.alpha = alpha }.background(color))
+}
+
+@Composable
+private fun BarWord(text: String, onClick: () -> Unit) {
+    Box(Modifier.fillMaxHeight().clickableRole(onClick).padding(start = 18.dp), contentAlignment = Alignment.Center) {
+        AppText(text, size = 15.sp, weight = FontWeight.Medium, color = AppColors.muted, display = false, maxLines = 1)
     }
 }
